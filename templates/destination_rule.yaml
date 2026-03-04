@@ -1,0 +1,21 @@
+{{- if .Values.istio.enabled }}
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: {{ include "langfuse.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langfuse.labels" . | nindent 4 }}
+spec:
+  host: {{ include "langfuse.fullname" . }}-web.{{ .Release.Namespace }}.svc.cluster.local
+  trafficPolicy:
+    tls:
+      mode: ISTIO_MUTUAL
+    connectionPool:
+      tcp:
+        maxConnections: {{ .Values.istio.connectionPool.maxConnections | default 100 }}
+      http:
+        h2UpgradePolicy: DEFAULT
+        http1MaxPendingRequests: {{ .Values.istio.connectionPool.http1MaxPendingRequests | default 100 }}
+        http2MaxRequests: {{ .Values.istio.connectionPool.http2MaxRequests | default 100 }}
+{{- end }}

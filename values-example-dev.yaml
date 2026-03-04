@@ -1,0 +1,203 @@
+global:
+  storageClass: ""
+  imageRegistry: ""
+  security:
+    allowInsecureImages: true
+
+image:
+  name: ghcr.io/langfuse/langfuse
+  tag: "3.152.0"
+  pullPolicy: Always
+
+workerImage:
+  name: ghcr.io/langfuse/langfuse-worker
+  tag: "3.152.0"
+  pullPolicy: Always
+
+nodeSelector: {}
+
+podAnnotations: {}
+
+serviceAccount:
+  create: true
+  annotations: {}
+  useWorkloadIdentity: false
+
+istio:
+  enabled: true
+  mtls:
+    mode: PERMISSIVE
+  connectionPool:
+    maxConnections: 100
+    http1MaxPendingRequests: 100
+    http2MaxRequests: 100
+
+langfuse:
+  logging:
+    level: debug
+    format: json
+
+  nextauth:
+    url: "https://langfuse.dev.example.com"
+
+  features:
+    telemetryEnabled: false
+    signupEnabled: true
+
+  web:
+    replicas: 1
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+      limits:
+        cpu: "2"
+        memory: "4Gi"
+    autoscaling:
+      enabled: false
+
+  worker:
+    replicas: 1
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+      limits:
+        cpu: "1"
+        memory: "2Gi"
+    autoscaling:
+      enabled: false
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 3000
+
+container:
+  port: 3000
+
+health:
+  readinessProbePath: /api/public/health
+  livenessProbePath: /api/public/health
+
+ingress:
+  enabled: true
+  hosts:
+    - "langfuse.dev.example.com"
+  gateways:
+    - "istio-system/your-gateway"
+  path: /
+
+serviceMonitor:
+  enabled: true
+  path: /api/public/metrics
+  port: http
+  interval: 30s
+  scrapeTimeout: 10s
+
+postgresql:
+  deploy: true
+  host: ""
+  port: 5432
+  database: langfuse
+
+clickhouse:
+  enabled: true
+  clusterName: "langfuse"
+  shardsCount: 1
+  replicasCount: 1
+  clusterEnabled: false
+
+  image:
+    registry: docker.io
+    repository: clickhouse/clickhouse-server
+    tag: "latest"
+
+  nodeSelector: {}
+  tolerations: []
+
+  resources:
+    requests:
+      cpu: "1"
+      memory: "2Gi"
+    limits:
+      cpu: "2"
+      memory: "4Gi"
+
+  persistence:
+    size: 50Gi
+
+  logVolumeClaimTemplate:
+    enabled: false
+    size: 10Gi
+
+  zookeeper:
+    enabled: false
+    nodes: []
+
+redis:
+  deploy: true
+  architecture: standalone
+  host: ""
+  port: 6379
+  clusterEnabled: false
+  clusterNodes: ""
+  tlsEnabled: false
+
+  master:
+    resources:
+      requests:
+        cpu: "250m"
+        memory: "512Mi"
+      limits:
+        cpu: "500m"
+        memory: "1Gi"
+    persistence:
+      enabled: true
+      size: 8Gi
+      storageClass: ""
+
+s3:
+  deploy: true
+  storageProvider: "s3"
+  bucket: "langfuse"
+  region: ""
+  endpoint: ""
+
+  azure:
+    storageAccountName: ""
+    containerName: ""
+
+  eventUpload:
+    prefix: "events/"
+  batchExport:
+    enabled: true
+    prefix: "exports/"
+  mediaUpload:
+    enabled: true
+    prefix: "media/"
+    maxContentLength: 1000000000
+
+secrets:
+  salt: "CHANGE_ME_generate_with_openssl_rand_base64_32"
+  encryptionKey: "CHANGE_ME_generate_with_openssl_rand_hex_32"
+  nextauthSecret: "CHANGE_ME_generate_with_openssl_rand_hex_32"
+
+  database:
+    username: "langfuse"
+    password: "CHANGE_ME_strong_password"
+
+  clickhouse:
+    password: "CHANGE_ME_no_special_chars"
+
+  redis:
+    password: ""
+    username: ""
+
+  s3:
+    awsAccessKeyId: ""
+    awsSecretAccessKey: ""
+    azureStorageConnectionString: ""
+
+  oauth2:
+    serviceAccount: ""

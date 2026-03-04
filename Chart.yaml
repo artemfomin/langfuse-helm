@@ -1,0 +1,39 @@
+apiVersion: v2
+name: langfuse
+description: Helm chart for Langfuse - Open-source LLM Engineering Platform
+version: 1.0.0
+appVersion: "3.152.0"
+sources:
+  - https://github.com/langfuse/langfuse
+  - https://github.com/langfuse/langfuse-k8s
+
+dependencies:
+  # PostgreSQL - primary relational database
+  - name: postgresql
+    version: 16.4.9
+    repository: oci://registry-1.docker.io/bitnamicharts
+    condition: postgresql.deploy
+
+  # ClickHouse - OLAP analytics database for traces and observations
+  # Using Altinity ClickHouse Operator instead of Bitnami subchart
+  # ClickHouseInstallation CRD is created via templates/clickhouse.yaml
+
+  # Redis - cache and queues
+  - name: redis
+    version: 23.2.2
+    repository: oci://registry-1.docker.io/bitnamicharts
+    condition: redis.deploy
+
+  # MinIO - S3-compatible object storage
+  - name: minio
+    version: 14.10.5
+    repository: oci://registry-1.docker.io/bitnamicharts
+    alias: s3
+    condition: s3.deploy
+
+  # Common helpers
+  - name: common
+    version: 2.30.0
+    repository: oci://registry-1.docker.io/bitnamicharts
+
+

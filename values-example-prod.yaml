@@ -1,0 +1,224 @@
+global:
+  storageClass: ""
+  imageRegistry: ""
+  security:
+    allowInsecureImages: true
+
+image:
+  name: ghcr.io/langfuse/langfuse
+  tag: "3.152.0"
+  pullPolicy: Always
+
+workerImage:
+  name: ghcr.io/langfuse/langfuse-worker
+  tag: "3.152.0"
+  pullPolicy: Always
+
+nodeSelector: {}
+
+podAnnotations: {}
+
+serviceAccount:
+  create: true
+  annotations:
+    azure.workload.identity/client-id: "<YOUR_MANAGED_IDENTITY_CLIENT_ID>"
+  useWorkloadIdentity: true
+
+istio:
+  enabled: true
+  mtls:
+    mode: STRICT
+  connectionPool:
+    maxConnections: 200
+    http1MaxPendingRequests: 200
+    http2MaxRequests: 200
+
+langfuse:
+  logging:
+    level: info
+    format: json
+
+  nextauth:
+    url: "https://langfuse.example.com"
+
+  features:
+    telemetryEnabled: false
+    signupEnabled: false
+
+  web:
+    replicas: 3
+    resources:
+      requests:
+        cpu: "2"
+        memory: "4Gi"
+      limits:
+        cpu: "4"
+        memory: "8Gi"
+    autoscaling:
+      enabled: true
+      minReplicas: 3
+      maxReplicas: 10
+      targetCPUUtilizationPercentage: 70
+
+  worker:
+    replicas: 2
+    affinity:
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/component: worker
+              topologyKey: kubernetes.io/hostname
+    resources:
+      requests:
+        cpu: "1"
+        memory: "2Gi"
+      limits:
+        cpu: "2"
+        memory: "4Gi"
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 5
+      targetCPUUtilizationPercentage: 70
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 3000
+
+container:
+  port: 3000
+
+health:
+  readinessProbePath: /api/public/health
+  livenessProbePath: /api/public/health
+
+ingress:
+  enabled: true
+  hosts:
+    - "langfuse.example.com"
+  gateways:
+    - "istio-system/your-gateway"
+  path: /
+
+serviceMonitor:
+  enabled: true
+  path: /api/public/metrics
+  port: http
+  interval: 30s
+  scrapeTimeout: 10s
+
+postgresql:
+  deploy: false
+  host: "your-server.postgres.database.azure.com"
+  port: 5432
+  database: langfuse
+
+clickhouse:
+  enabled: true
+  clusterName: "langfuse"
+  shardsCount: 1
+  replicasCount: 3
+  clusterEnabled: true
+
+  image:
+    registry: docker.io
+    repository: clickhouse/clickhouse-server
+    tag: "latest"
+
+  nodeSelector: {}
+  tolerations: []
+
+  resources:
+    requests:
+      cpu: "2"
+      memory: "8Gi"
+    limits:
+      cpu: "4"
+      memory: "16Gi"
+
+  persistence:
+    size: 500Gi
+
+  logVolumeClaimTemplate:
+    enabled: false
+    size: 10Gi
+
+  zookeeper:
+    enabled: true
+    nodes:
+      - host: "zookeeper-0.zookeeper-headless"
+        port: 2181
+      - host: "zookeeper-1.zookeeper-headless"
+        port: 2181
+      - host: "zookeeper-2.zookeeper-headless"
+        port: 2181
+
+redis:
+  deploy: false
+  host: "your-cache.redis.cache.windows.net"
+  port: 6380
+  clusterEnabled: false
+  clusterNodes: ""
+  tlsEnabled: true
+
+  master:
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+      limits:
+        cpu: "1"
+        memory: "2Gi"
+    persistence:
+      enabled: true
+      size: 10Gi
+      storageClass: ""
+
+s3:
+  deploy: false
+  storageProvider: "azure"
+  bucket: "langfuse"
+  region: ""
+  endpoint: ""
+
+  azure:
+    storageAccountName: "yourstorageaccount"
+    containerName: "langfuse"
+
+  eventUpload:
+    prefix: "events/"
+  batchExport:
+    enabled: true
+    prefix: "exports/"
+  mediaUpload:
+    enabled: true
+    prefix: "media/"
+    maxContentLength: 1000000000
+
+secrets:
+  salt: "CHANGE_ME_generate_with_openssl_rand_base64_32"
+  encryptionKey: "CHANGE_ME_generate_with_openssl_rand_hex_32"
+  nextauthSecret: "CHANGE_ME_generate_with_openssl_rand_hex_32"
+
+  database:
+    username: "langfuse"
+    password: "CHANGE_ME_strong_password"
+
+  clickhouse:
+    password: "CHANGE_ME_no_special_chars"
+
+  redis:
+    password: "CHANGE_ME_azure_cache_access_key"
+    username: ""
+
+  s3:
+    awsAccessKeyId: ""
+    awsSecretAccessKey: ""
+    azureStorageConnectionString: ""
+
+  oauth2:
+    serviceAccount: ""

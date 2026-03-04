@@ -1,0 +1,104 @@
+{{- if .Values.clickhouse.enabled }}
+---
+apiVersion: clickhouse.altinity.com/v1
+kind: ClickHouseInstallation
+metadata:
+  name: {{ include "langfuse.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langfuse.labels" . | nindent 4 }}
+spec:
+  configuration:
+    # Skip binary checksum validation for compatibility with eBPF-based CNI plugins
+    # Reference: https://github.com/ClickHouse/ClickHouse/issues/71417
+    files:
+      skip_checksum.xml: |
+        <clickhouse>
+          <skip_binary_checksum_checks>true</skip_binary_checksum_checks>
+        </clickhouse>
+
+    users:
+      # Plaintext password configuration (compatible with golang-migrate)
+      # Password from Vault without special characters (%, @, :, +, =)
+      default/password: {{ .Values.secrets.clickhouse.password | quote }}
+      default/profile: "default"
+      default/networks/ip:
+        - "0.0.0.0/0"
+        - "::/0"
+
+    profiles:
+      default/max_memory_usage: "6000000000"
+      default/use_uncompressed_cache: "0"
+      default/load_balancing: "random"
+
+    quotas:
+      default/interval/duration: "3600"
+
+    clusters:
+      - name: {{ .Values.clickhouse.clusterName | default "langfuse" }}
+        layout:
+          shardsCount: {{ .Values.clickhouse.shardsCount | default 1 }}
+          replicasCount: {{ .Values.clickhouse.replicasCount | default 1 }}
+
+    {{- if .Values.clickhouse.zookeeper.enabled }}
+    zookeeper:
+      nodes:
+      {{- range .Values.clickhouse.zookeeper.nodes }}
+        - host: {{ .host }}
+          port: {{ .port | default 2181 }}
+      {{- end }}
+    {{- end }}
+
+  defaults:
+    templates:
+      podTemplate: {{ include "langfuse.fullname" . }}-pod
+      dataVolumeClaimTemplate: {{ include "langfuse.fullname" . }}-data
+      {{- if .Values.clickhouse.logVolumeClaimTemplate.enabled }}
+      logVolumeClaimTemplate: {{ include "langfuse.fullname" . }}-log
+      {{- end }}
+
+  templates:
+    podTemplates:
+      - name: {{ include "langfuse.fullname" . }}-pod
+        spec:
+          {{- with .Values.clickhouse.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.clickhouse.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          containers:
+            - name: clickhouse
+              image: {{ .Values.clickhouse.image.registry }}/{{ .Values.clickhouse.image.repository }}:{{ .Values.clickhouse.image.tag }}
+              {{- with .Values.clickhouse.resources }}
+              resources:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+
+    volumeClaimTemplates:
+      - name: {{ include "langfuse.fullname" . }}-data
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          {{- if .Values.global.storageClass }}
+          storageClassName: {{ .Values.global.storageClass }}
+          {{- end }}
+          resources:
+            requests:
+              storage: {{ .Values.clickhouse.persistence.size }}
+
+      {{- if .Values.clickhouse.logVolumeClaimTemplate.enabled }}
+      - name: {{ include "langfuse.fullname" . }}-log
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          {{- if .Values.global.storageClass }}
+          storageClassName: {{ .Values.global.storageClass }}
+          {{- end }}
+          resources:
+            requests:
+              storage: {{ .Values.clickhouse.logVolumeClaimTemplate.size }}
+      {{- end }}
+{{- end }}

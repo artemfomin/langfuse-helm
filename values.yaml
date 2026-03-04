@@ -1,0 +1,255 @@
+# Langfuse Helm Chart Base Configuration
+# Use values-example-dev.yaml or values-example-prod.yaml as starting points
+
+# Global settings (used by Bitnami subcharts)
+global:
+  storageClass: ""  # Leave empty to use cluster default (Azure AKS: managed-csi)
+  imageRegistry: ""  # Leave empty to use images from Docker Hub / GHCR directly
+
+# Langfuse web image
+image:
+  name: ghcr.io/langfuse/langfuse
+  tag: latest
+  pullPolicy: Always
+
+# Langfuse worker image (separate image for background processing)
+workerImage:
+  name: ghcr.io/langfuse/langfuse-worker
+  tag: latest
+  pullPolicy: Always
+
+# Node selector (empty = schedule on any available node)
+nodeSelector: {}
+
+# Pod annotations (applied to all pods)
+podAnnotations: {}
+
+# Service Account configuration
+serviceAccount:
+  create: true
+  annotations: {}
+  # For Azure Workload Identity, set annotation:
+  # azure.workload.identity/client-id: "<YOUR_CLIENT_ID>"
+  useWorkloadIdentity: false  # Set true to skip static storage credentials
+
+# Istio service mesh configuration
+istio:
+  enabled: false
+  mtls:
+    mode: STRICT  # STRICT, PERMISSIVE, DISABLE
+  connectionPool:
+    maxConnections: 100
+    http1MaxPendingRequests: 100
+    http2MaxRequests: 100
+
+# Langfuse application configuration
+langfuse:
+  # Logging
+  logging:
+    level: info  # debug, info, warn, error
+    format: json
+
+  # NextAuth URL (must be set in environment values)
+  nextauth:
+    url: ""  # https://langfuse.example.com
+
+  # Features
+  features:
+    telemetryEnabled: false
+    signupEnabled: true
+
+  # Web deployment (UI + API)
+  web:
+    replicas: 2
+    resources:
+      requests:
+        cpu: "1"
+        memory: "2Gi"
+      limits:
+        cpu: "2"
+        memory: "4Gi"
+
+    autoscaling:
+      enabled: false
+      minReplicas: 2
+      maxReplicas: 10
+      targetCPUUtilizationPercentage: 70
+
+  # Worker deployment (background tasks)
+  worker:
+    replicas: 1
+    resources:
+      requests:
+        cpu: "1"
+        memory: "2Gi"
+      limits:
+        cpu: "2"
+        memory: "4Gi"
+
+    autoscaling:
+      enabled: false
+      minReplicas: 1
+      maxReplicas: 5
+      targetCPUUtilizationPercentage: 70
+
+# Service configuration
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 3000
+
+# Container port
+container:
+  port: 3000
+
+# Health check endpoints
+health:
+  readinessProbePath: /api/public/health
+  livenessProbePath: /api/public/health
+
+# Istio VirtualService configuration
+ingress:
+  enabled: false
+  hosts: []
+  gateways: []
+  path: /
+
+# Prometheus ServiceMonitor
+serviceMonitor:
+  enabled: true
+  path: /api/public/metrics
+  port: http
+  interval: 30s
+  scrapeTimeout: 10s
+
+# PostgreSQL configuration
+postgresql:
+  deploy: false  # Use managed PostgreSQL (Azure Database for PostgreSQL)
+  host: ""  # Must be set in environment values
+  port: 5432
+  database: langfuse
+
+# ClickHouse configuration (OLAP database for analytics)
+# Deployed via Altinity ClickHouse Operator - requires operator installed in cluster
+clickhouse:
+  enabled: true  # Deploy ClickHouse via Altinity Operator
+  clusterName: "langfuse"
+  shardsCount: 1
+  replicasCount: 1
+  clusterEnabled: false  # Set true when replicasCount > 1 (requires ZooKeeper)
+
+  # Public ClickHouse image from Docker Hub
+  image:
+    registry: docker.io
+    repository: clickhouse/clickhouse-server
+    tag: "latest"
+
+  nodeSelector: {}
+  tolerations: []
+
+  resources:
+    requests:
+      cpu: "2"
+      memory: "4Gi"
+    limits:
+      cpu: "4"
+      memory: "8Gi"
+
+  persistence:
+    size: 100Gi
+
+  # Optional separate log volume
+  logVolumeClaimTemplate:
+    enabled: false
+    size: 10Gi
+
+  # ZooKeeper - required for HA (replicasCount > 1)
+  zookeeper:
+    enabled: false
+    nodes: []
+
+# Redis (Valkey) configuration
+redis:
+  deploy: true  # Deploy embedded Redis (disable for Azure Cache for Redis)
+  architecture: standalone  # standalone or replication
+
+  # External Redis configuration (when deploy: false)
+  host: ""  # Azure Cache for Redis hostname
+  port: 6379
+
+  # Redis Cluster mode
+  clusterEnabled: false
+  clusterNodes: ""  # Comma-separated: "host1:port1,host2:port2"
+  tlsEnabled: false  # Set true for Azure Cache for Redis (TLS required)
+
+  master:
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+      limits:
+        cpu: "1"
+        memory: "2Gi"
+    persistence:
+      enabled: true
+      size: 10Gi
+      storageClass: ""
+
+# Storage configuration (S3-compatible or Azure Blob Storage)
+s3:
+  deploy: false  # Do not deploy MinIO; use external storage
+  storageProvider: "s3"  # "s3" for S3-compatible storage, "azure" for Azure Blob Storage
+  bucket: ""  # S3 bucket name OR Azure Blob container name
+  region: ""  # S3 region (not needed for Azure Blob Storage)
+  endpoint: ""  # S3-compatible endpoint (leave empty for AWS S3 or Azure)
+
+  # Azure Blob Storage settings (used when storageProvider: "azure")
+  azure:
+    storageAccountName: ""
+    containerName: ""  # Overrides s3.bucket when set
+
+  # Upload prefixes
+  eventUpload:
+    prefix: "events/"
+  batchExport:
+    enabled: true
+    prefix: "exports/"
+  mediaUpload:
+    enabled: true
+    prefix: "media/"
+    maxContentLength: 1000000000  # 1GB
+
+# Secrets - populate these with actual values
+# For production use Azure Key Vault with External Secrets Operator or Kubernetes Secrets
+secrets:
+  # Langfuse core secrets
+  salt: ""          # Generate: openssl rand -base64 32
+  encryptionKey: "" # Generate: openssl rand -hex 32 (must be exactly 64 hex chars)
+  nextauthSecret: "" # Generate: openssl rand -hex 32
+
+  # PostgreSQL credentials
+  database:
+    username: ""
+    password: ""
+
+  # ClickHouse credentials
+  # IMPORTANT: Password must NOT contain special characters: %, @, :, +, =
+  clickhouse:
+    password: ""
+
+  # Redis / Azure Cache for Redis credentials
+  redis:
+    password: ""
+    username: ""  # Set for Redis ACL auth (leave empty for password-only)
+
+  # Storage credentials
+  s3:
+    # For S3 / S3-compatible storage
+    awsAccessKeyId: ""
+    awsSecretAccessKey: ""
+    # For Azure Blob Storage (when storageProvider: "azure")
+    azureStorageConnectionString: ""  # Azure Storage connection string (optional)
+
+  # OAuth2 (optional)
+  oauth2:
+    serviceAccount: ""

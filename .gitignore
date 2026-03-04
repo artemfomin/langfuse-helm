@@ -1,0 +1,13 @@
+# Claude Agent folders
+.knowledge/
+.claude/
+.serena/
+.sisyphus/
+.tasks/
+
+# Agent collaboration files
+AGENTS.md
+
+# Windows artifacts
+nul
+

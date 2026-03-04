@@ -1,0 +1,25 @@
+{{ if and .Values.istio.enabled .Values.ingress.enabled }}
+---
+apiVersion: networking.istio.io/v1alpha3
+kind: VirtualService
+metadata:
+  name: {{ include "langfuse.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langfuse.labels" . | nindent 4 }}
+spec:
+  hosts:
+    {{- toYaml .Values.ingress.hosts | nindent 4 }}
+  gateways:
+    {{- toYaml .Values.ingress.gateways | nindent 4 }}
+  http:
+    - name: {{ include "langfuse.fullname" . }}
+      match:
+        - uri:
+            prefix: {{ .Values.ingress.path }}
+      route:
+        - destination:
+            host: {{ include "langfuse.fullname" . }}-web.{{ .Release.Namespace }}.svc.cluster.local
+            port:
+              number: {{ .Values.service.port }}
+{{ end }}

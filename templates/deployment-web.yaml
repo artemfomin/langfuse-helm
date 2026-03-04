@@ -1,0 +1,269 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "langfuse.fullname" . }}-web
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langfuse.web.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.langfuse.web.replicas }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "langfuse.web.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "langfuse.web.selectorLabels" . | nindent 8 }}
+      annotations:
+        {{- if .Values.istio.enabled }}
+        sidecar.istio.io/inject: "true"
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ include "langfuse.fullname" . }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: langfuse-web
+        image: "{{ .Values.image.name }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: {{ .Values.container.port }}
+          protocol: TCP
+        env:
+        - name: DATABASE_HOST
+          value: {{ .Values.postgresql.host }}
+        - name: DATABASE_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: DATABASE_USERNAME
+        - name: DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: DATABASE_PASSWORD
+        - name: DATABASE_NAME
+          value: {{ .Values.postgresql.database }}
+
+        - name: CLICKHOUSE_URL
+          value: 'http://{{ include "langfuse.clickhouse.host" . }}:8123'
+        - name: CLICKHOUSE_USER
+          value: "default"
+        - name: CLICKHOUSE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: CLICKHOUSE_PASSWORD
+        - name: CLICKHOUSE_MIGRATION_URL
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: CLICKHOUSE_MIGRATION_URL
+        - name: CLICKHOUSE_CLUSTER_ENABLED
+          value: {{ .Values.clickhouse.clusterEnabled | default "false" | quote }}
+        {{- if .Values.clickhouse.clusterEnabled }}
+        - name: CLICKHOUSE_CLUSTER_NAME
+          value: {{ .Values.clickhouse.clusterName | default "langfuse" | quote }}
+        {{- end }}
+
+        {{- if .Values.secrets.redis.username }}
+        - name: REDIS_CONNECTION_STRING
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: REDIS_CONNECTION_STRING
+        {{- else }}
+        - name: REDIS_HOST
+          value: {{ include "langfuse.redis.host" . }}
+        - name: REDIS_PORT
+          value: {{ .Values.redis.port | default 6379 | quote }}
+        {{- if or (not .Values.redis.deploy) (and .Values.redis.deploy .Values.redis.auth.enabled) }}
+        - name: REDIS_AUTH
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: REDIS_PASSWORD
+        {{- end }}
+        {{- end }}
+        {{- if .Values.redis.clusterEnabled }}
+        - name: REDIS_CLUSTER_ENABLED
+          value: "true"
+        {{- if .Values.redis.clusterNodes }}
+        - name: REDIS_CLUSTER_NODES
+          value: {{ .Values.redis.clusterNodes | quote }}
+        {{- end }}
+        {{- end }}
+        {{- if .Values.redis.tlsEnabled }}
+        - name: REDIS_TLS_ENABLED
+          value: "true"
+        {{- end }}
+
+        {{- if eq .Values.s3.storageProvider "azure" }}
+        - name: LANGFUSE_S3_STORAGE_PROVIDER
+          value: "azure"
+        - name: LANGFUSE_S3_EVENT_UPLOAD_BUCKET
+          value: {{ .Values.s3.azure.containerName | default .Values.s3.bucket }}
+        - name: LANGFUSE_S3_EVENT_UPLOAD_PREFIX
+          value: {{ .Values.s3.eventUpload.prefix }}
+        {{- if not .Values.serviceAccount.useWorkloadIdentity }}
+        - name: AZURE_STORAGE_CONNECTION_STRING
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: AZURE_STORAGE_CONNECTION_STRING
+              optional: true
+        {{- end }}
+        - name: LANGFUSE_S3_BATCH_EXPORT_ENABLED
+          value: "true"
+        - name: LANGFUSE_S3_BATCH_EXPORT_BUCKET
+          value: {{ .Values.s3.azure.containerName | default .Values.s3.bucket }}
+        - name: LANGFUSE_S3_BATCH_EXPORT_PREFIX
+          value: {{ .Values.s3.batchExport.prefix }}
+        - name: LANGFUSE_S3_MEDIA_UPLOAD_BUCKET
+          value: {{ .Values.s3.azure.containerName | default .Values.s3.bucket }}
+        - name: LANGFUSE_S3_MEDIA_UPLOAD_PREFIX
+          value: {{ .Values.s3.mediaUpload.prefix }}
+        - name: LANGFUSE_S3_MEDIA_MAX_CONTENT_LENGTH
+          value: {{ .Values.s3.mediaUpload.maxContentLength | quote }}
+        {{- else }}
+        - name: LANGFUSE_S3_EVENT_UPLOAD_BUCKET
+          value: {{ .Values.s3.bucket }}
+        - name: LANGFUSE_S3_EVENT_UPLOAD_PREFIX
+          value: {{ .Values.s3.eventUpload.prefix }}
+        - name: LANGFUSE_S3_EVENT_UPLOAD_REGION
+          value: {{ .Values.s3.region }}
+        {{- if .Values.s3.endpoint }}
+        - name: LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT
+          value: {{ .Values.s3.endpoint }}
+        {{- end }}
+        {{- if not .Values.serviceAccount.useWorkloadIdentity }}
+        - name: LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: S3_ACCESS_KEY_ID
+        - name: LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: S3_SECRET_ACCESS_KEY
+        {{- end }}
+        - name: LANGFUSE_S3_BATCH_EXPORT_ENABLED
+          value: "true"
+        - name: LANGFUSE_S3_BATCH_EXPORT_BUCKET
+          value: {{ .Values.s3.bucket }}
+        - name: LANGFUSE_S3_BATCH_EXPORT_PREFIX
+          value: {{ .Values.s3.batchExport.prefix }}
+        - name: LANGFUSE_S3_BATCH_EXPORT_REGION
+          value: {{ .Values.s3.region }}
+        {{- if .Values.s3.endpoint }}
+        - name: LANGFUSE_S3_BATCH_EXPORT_ENDPOINT
+          value: {{ .Values.s3.endpoint }}
+        {{- end }}
+        {{- if not .Values.serviceAccount.useWorkloadIdentity }}
+        - name: LANGFUSE_S3_BATCH_EXPORT_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: S3_ACCESS_KEY_ID
+        - name: LANGFUSE_S3_BATCH_EXPORT_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: S3_SECRET_ACCESS_KEY
+        {{- end }}
+        - name: LANGFUSE_S3_MEDIA_UPLOAD_BUCKET
+          value: {{ .Values.s3.bucket }}
+        - name: LANGFUSE_S3_MEDIA_UPLOAD_PREFIX
+          value: {{ .Values.s3.mediaUpload.prefix }}
+        - name: LANGFUSE_S3_MEDIA_MAX_CONTENT_LENGTH
+          value: {{ .Values.s3.mediaUpload.maxContentLength | quote }}
+        {{- end }}
+
+        - name: SALT
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: SALT
+        - name: ENCRYPTION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: ENCRYPTION_KEY
+        - name: NEXTAUTH_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: NEXTAUTH_SECRET
+        - name: NEXTAUTH_URL
+          value: {{ .Values.langfuse.nextauth.url | quote }}
+
+        - name: OAUTH2_SERVICE_ACCOUNT
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: OAUTH2_SERVICE_ACCOUNT
+              optional: true
+
+        - name: LANGFUSE_LOG_LEVEL
+          value: {{ .Values.langfuse.logging.level | quote }}
+        - name: LANGFUSE_LOG_FORMAT
+          value: {{ .Values.langfuse.logging.format | quote }}
+
+        - name: LANGFUSE_TELEMETRY_ENABLED
+          value: {{ .Values.langfuse.features.telemetryEnabled | quote }}
+        - name: AUTH_DISABLE_SIGNUP
+          value: {{ not .Values.langfuse.features.signupEnabled | quote }}
+
+        - name: NODE_ENV
+          value: "production"
+        - name: PORT
+          value: {{ .Values.container.port | quote }}
+
+        {{- if .Values.langfuse.queueSharding }}
+        {{- if .Values.langfuse.queueSharding.ingestionQueueShardCount }}
+        - name: LANGFUSE_INGESTION_QUEUE_SHARD_COUNT
+          value: {{ .Values.langfuse.queueSharding.ingestionQueueShardCount | quote }}
+        {{- end }}
+        {{- if .Values.langfuse.queueSharding.traceUpsertQueueShardCount }}
+        - name: LANGFUSE_TRACE_UPSERT_QUEUE_SHARD_COUNT
+          value: {{ .Values.langfuse.queueSharding.traceUpsertQueueShardCount | quote }}
+        {{- end }}
+        {{- end }}
+
+        {{- if .Values.env }}
+          {{- toYaml .Values.env | nindent 8 }}
+        {{- end }}
+
+        {{- with .Values.langfuse.web.resources }}
+        resources:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+
+        livenessProbe:
+          httpGet:
+            path: {{ .Values.health.livenessProbePath }}
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+        readinessProbe:
+          httpGet:
+            path: {{ .Values.health.readinessProbePath }}
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
