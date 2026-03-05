@@ -131,6 +131,17 @@ az storage container create \
   --account-name $STORAGE_ACCOUNT
 ```
 
+When `s3.storageProvider: "azure"`, the chart activates Langfuse's native Azure Blob adapter via `LANGFUSE_USE_AZURE_BLOB=true`. The same `LANGFUSE_S3_*` env vars are used, but with Azure credentials:
+
+| values.yaml field | Azure meaning | Example |
+|-------------------|--------------|---------|
+| `s3.bucket` | Blob container name | `langfuse` |
+| `s3.endpoint` | Storage account endpoint | `https://youraccount.blob.core.windows.net` |
+| `secrets.s3.accessKeyId` | Storage Account Name | `youraccount` |
+| `secrets.s3.secretAccessKey` | Storage Account Key | `<base64-encoded-key>` |
+
+For Azure Workload Identity (recommended for production), set `serviceAccount.useWorkloadIdentity: true` — static credentials are not needed.
+
 ### 5. Azure Workload Identity (Optional, replaces static credentials)
 
 ```bash
@@ -190,8 +201,10 @@ helm install langfuse . \
   --set redis.tlsEnabled=true \
   --set secrets.redis.password="$REDIS_KEY" \
   --set s3.storageProvider="azure" \
-  --set s3.azure.storageAccountName="$STORAGE_ACCOUNT" \
-  --set s3.azure.containerName="langfuse" \
+  --set s3.bucket="langfuse" \
+  --set s3.endpoint="https://${STORAGE_ACCOUNT}.blob.core.windows.net" \
+  --set secrets.s3.accessKeyId="$STORAGE_ACCOUNT" \
+  --set secrets.s3.secretAccessKey="$(az storage account keys list --account-name $STORAGE_ACCOUNT --resource-group $RG --query '[0].value' -o tsv)" \
   --set secrets.salt="$(openssl rand -base64 32)" \
   --set secrets.encryptionKey="$(openssl rand -hex 32)" \
   --set secrets.nextauthSecret="$(openssl rand -hex 32)"
@@ -264,8 +277,12 @@ ingress:
 | `redis.tlsEnabled` | Enable TLS for Redis (required for Azure Cache) | `false` |
 | `s3.deploy` | Deploy embedded MinIO | `false` |
 | `s3.storageProvider` | Storage provider: `s3` or `azure` | `s3` |
-| `s3.bucket` | S3 bucket / Azure container name | `""` |
-| `s3.azure.storageAccountName` | Azure Storage account name | `""` |
+| `s3.bucket` | S3 bucket name or Azure Blob container name | `""` |
+| `s3.region` | S3 region (not needed for Azure) | `""` |
+| `s3.endpoint` | S3 endpoint or Azure: `https://<account>.blob.core.windows.net` | `""` |
+| `s3.forcePathStyle` | Force path-style S3 URLs (required for MinIO) | `false` |
+| `secrets.s3.accessKeyId` | S3 Access Key ID or Azure Storage Account Name | `""` |
+| `secrets.s3.secretAccessKey` | S3 Secret Access Key or Azure Storage Account Key | `""` |
 | `global.storageClass` | StorageClass for PVCs | `""` |
 
 ## ClickHouse Setup

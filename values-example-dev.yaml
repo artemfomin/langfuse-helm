@@ -163,10 +163,7 @@ s3:
   bucket: "langfuse"
   region: ""
   endpoint: ""
-
-  azure:
-    storageAccountName: ""
-    containerName: ""
+  forcePathStyle: true
 
   eventUpload:
     prefix: "events/"
@@ -195,9 +192,8 @@ secrets:
     username: ""
 
   s3:
-    awsAccessKeyId: ""
-    awsSecretAccessKey: ""
-    azureStorageConnectionString: ""
+    accessKeyId: ""
+    secretAccessKey: ""
 
   oauth2:
     serviceAccount: ""

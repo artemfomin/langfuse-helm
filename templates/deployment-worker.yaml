@@ -109,40 +109,23 @@ spec:
         {{- end }}
 
         {{- if eq .Values.s3.storageProvider "azure" }}
-        - name: LANGFUSE_S3_STORAGE_PROVIDER
-          value: "azure"
-        - name: LANGFUSE_S3_EVENT_UPLOAD_BUCKET
-          value: {{ .Values.s3.azure.containerName | default .Values.s3.bucket }}
-        - name: LANGFUSE_S3_EVENT_UPLOAD_PREFIX
-          value: {{ .Values.s3.eventUpload.prefix }}
-        {{- if not .Values.serviceAccount.useWorkloadIdentity }}
-        - name: AZURE_STORAGE_CONNECTION_STRING
-          valueFrom:
-            secretKeyRef:
-              name: {{ include "langfuse.fullname" . }}-env
-              key: AZURE_STORAGE_CONNECTION_STRING
-              optional: true
-        {{- end }}
-        - name: LANGFUSE_S3_BATCH_EXPORT_ENABLED
+        - name: LANGFUSE_USE_AZURE_BLOB
           value: "true"
-        - name: LANGFUSE_S3_BATCH_EXPORT_BUCKET
-          value: {{ .Values.s3.azure.containerName | default .Values.s3.bucket }}
-        - name: LANGFUSE_S3_BATCH_EXPORT_PREFIX
-          value: {{ .Values.s3.batchExport.prefix }}
-        - name: LANGFUSE_S3_MEDIA_UPLOAD_BUCKET
-          value: {{ .Values.s3.azure.containerName | default .Values.s3.bucket }}
-        - name: LANGFUSE_S3_MEDIA_UPLOAD_PREFIX
-          value: {{ .Values.s3.mediaUpload.prefix }}
-        {{- else }}
+        {{- end }}
+
         - name: LANGFUSE_S3_EVENT_UPLOAD_BUCKET
           value: {{ .Values.s3.bucket }}
+        {{- if .Values.s3.eventUpload.prefix }}
         - name: LANGFUSE_S3_EVENT_UPLOAD_PREFIX
           value: {{ .Values.s3.eventUpload.prefix }}
+        {{- end }}
+        {{- if .Values.s3.region }}
         - name: LANGFUSE_S3_EVENT_UPLOAD_REGION
           value: {{ .Values.s3.region }}
-        {{- if .Values.s3.endpoint }}
+        {{- end }}
+        {{- if or .Values.s3.endpoint .Values.s3.deploy }}
         - name: LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT
-          value: {{ .Values.s3.endpoint }}
+          value: {{ include "langfuse.s3.endpoint" . }}
         {{- end }}
         {{- if not .Values.serviceAccount.useWorkloadIdentity }}
         - name: LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID
@@ -156,17 +139,27 @@ spec:
               name: {{ include "langfuse.fullname" . }}-env
               key: S3_SECRET_ACCESS_KEY
         {{- end }}
-        - name: LANGFUSE_S3_BATCH_EXPORT_ENABLED
+        {{- if .Values.s3.forcePathStyle }}
+        - name: LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE
           value: "true"
+        {{- end }}
+
+        - name: LANGFUSE_S3_BATCH_EXPORT_ENABLED
+          value: {{ .Values.s3.batchExport.enabled | quote }}
+        {{- if .Values.s3.batchExport.enabled }}
         - name: LANGFUSE_S3_BATCH_EXPORT_BUCKET
           value: {{ .Values.s3.bucket }}
+        {{- if .Values.s3.batchExport.prefix }}
         - name: LANGFUSE_S3_BATCH_EXPORT_PREFIX
           value: {{ .Values.s3.batchExport.prefix }}
+        {{- end }}
+        {{- if .Values.s3.region }}
         - name: LANGFUSE_S3_BATCH_EXPORT_REGION
           value: {{ .Values.s3.region }}
-        {{- if .Values.s3.endpoint }}
+        {{- end }}
+        {{- if or .Values.s3.endpoint .Values.s3.deploy }}
         - name: LANGFUSE_S3_BATCH_EXPORT_ENDPOINT
-          value: {{ .Values.s3.endpoint }}
+          value: {{ include "langfuse.s3.endpoint" . }}
         {{- end }}
         {{- if not .Values.serviceAccount.useWorkloadIdentity }}
         - name: LANGFUSE_S3_BATCH_EXPORT_ACCESS_KEY_ID
@@ -180,11 +173,40 @@ spec:
               name: {{ include "langfuse.fullname" . }}-env
               key: S3_SECRET_ACCESS_KEY
         {{- end }}
+        {{- if .Values.s3.forcePathStyle }}
+        - name: LANGFUSE_S3_BATCH_EXPORT_FORCE_PATH_STYLE
+          value: "true"
+        {{- end }}
+        {{- end }}
+
         - name: LANGFUSE_S3_MEDIA_UPLOAD_BUCKET
           value: {{ .Values.s3.bucket }}
+        {{- if .Values.s3.mediaUpload.prefix }}
         - name: LANGFUSE_S3_MEDIA_UPLOAD_PREFIX
           value: {{ .Values.s3.mediaUpload.prefix }}
         {{- end }}
+        {{- if .Values.s3.region }}
+        - name: LANGFUSE_S3_MEDIA_UPLOAD_REGION
+          value: {{ .Values.s3.region }}
+        {{- end }}
+        {{- if or .Values.s3.endpoint .Values.s3.deploy }}
+        - name: LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT
+          value: {{ include "langfuse.s3.endpoint" . }}
+        {{- end }}
+        {{- if not .Values.serviceAccount.useWorkloadIdentity }}
+        - name: LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: S3_ACCESS_KEY_ID
+        - name: LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "langfuse.fullname" . }}-env
+              key: S3_SECRET_ACCESS_KEY
+        {{- end }}
+        - name: LANGFUSE_S3_MEDIA_MAX_CONTENT_LENGTH
+          value: {{ .Values.s3.mediaUpload.maxContentLength | quote }}
 
         - name: SALT
           valueFrom:

@@ -183,11 +183,8 @@ s3:
   storageProvider: "azure"
   bucket: "langfuse"
   region: ""
-  endpoint: ""
-
-  azure:
-    storageAccountName: "yourstorageaccount"
-    containerName: "langfuse"
+  endpoint: "https://yourstorageaccount.blob.core.windows.net"
+  forcePathStyle: false
 
   eventUpload:
     prefix: "events/"
@@ -216,9 +213,8 @@ secrets:
     username: ""
 
   s3:
-    awsAccessKeyId: ""
-    awsSecretAccessKey: ""
-    azureStorageConnectionString: ""
+    accessKeyId: "yourstorageaccount"
+    secretAccessKey: "CHANGE_ME_azure_storage_account_key"
 
   oauth2:
     serviceAccount: ""

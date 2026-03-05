@@ -197,16 +197,12 @@ redis:
 
 # Storage configuration (S3-compatible or Azure Blob Storage)
 s3:
-  deploy: false  # Do not deploy MinIO; use external storage
-  storageProvider: "s3"  # "s3" for S3-compatible storage, "azure" for Azure Blob Storage
+  deploy: false  # Deploy embedded MinIO for dev
+  storageProvider: "s3"  # "s3" for S3/MinIO/R2, "azure" for Azure Blob Storage
   bucket: ""  # S3 bucket name OR Azure Blob container name
-  region: ""  # S3 region (not needed for Azure Blob Storage)
-  endpoint: ""  # S3-compatible endpoint (leave empty for AWS S3 or Azure)
-
-  # Azure Blob Storage settings (used when storageProvider: "azure")
-  azure:
-    storageAccountName: ""
-    containerName: ""  # Overrides s3.bucket when set
+  region: ""  # S3 region (not needed for Azure)
+  endpoint: ""  # S3 endpoint, or Azure: https://<account>.blob.core.windows.net
+  forcePathStyle: false  # Required for MinIO
 
   # Upload prefixes
   eventUpload:
@@ -244,11 +240,10 @@ secrets:
 
   # Storage credentials
   s3:
-    # For S3 / S3-compatible storage
-    awsAccessKeyId: ""
-    awsSecretAccessKey: ""
-    # For Azure Blob Storage (when storageProvider: "azure")
-    azureStorageConnectionString: ""  # Azure Storage connection string (optional)
+    # For S3/MinIO: AWS Access Key ID / Secret Access Key
+    # For Azure Blob: Storage Account Name / Storage Account Key
+    accessKeyId: ""
+    secretAccessKey: ""
 
   # OAuth2 (optional)
   oauth2:
